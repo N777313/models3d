@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Обезьяна: 3D-модель</title>
+<meta name="claude:search" content="Шуточная интерактивная 3D-модель обезьяны в браузере на светло-сером фоне. Обезьяна вращается мышью или пальцем по оси Y. По кнопке или пробелу она пукает со звуком, выпускает облако зеленоватого дыма и выстреливает какашку, которая летит по дуге и падает на пол. Три-джей-эс, стилизованная модель из простых форм.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f1efea;--fg:#1d1f22;--muted:#62666d;--panel:#fff;--line:#d6d3cc;--accent:#8a5a2b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171a;--fg:#ecebe7;--muted:#9a9ea6;--panel:#1d2024;--line:#33373d;--accent:#b97a3c}}
+:root[data-theme="dark"]{--bg:#15171a;--fg:#ecebe7;--muted:#9a9ea6;--panel:#1d2024;--line:#33373d;--accent:#b97a3c}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--fg);font-family:"Bahnschrift","Arial Narrow","Roboto Condensed",system-ui,sans-serif;display:flex;flex-direction:column}
+header{padding:14px 20px 10px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(22px,4vw,34px);font-weight:700;letter-spacing:.01em}
+header p{margin:0;color:var(--muted);font-size:14px}
+#stage{position:relative;flex:1;min-height:0;margin:0 12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#d9dce0;touch-action:none}
+canvas{display:block;width:100%;height:100%;cursor:grab}
+canvas:active{cursor:grabbing}
+.bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding:12px}
+button{font:inherit;font-size:16px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:11px 18px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed="true"]{border-color:var(--accent)}
+#fire{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;min-width:150px}
+#fire:active{transform:translateY(1px)}
+#hint{position:absolute;left:12px;top:10px;color:#5d636b;font-size:13px;pointer-events:none}
+</style>
+</head>
+<body>
+<header><h1>Обезьяна</h1><p>3D-модель, которая умеет пукать</p></header>
+<div id="stage"><div id="hint">Тяните, чтобы вращать</div></div>
+<div class="bar">
+  <button id="fire">Пукнуть</button>
+  <button id="spin" aria-pressed="false">Автовращение</button>
+  <button id="snd" aria-pressed="true">Звук</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xd9dce0);
+const camera=new THREE.PerspectiveCamera(35,1,.1,100);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x9aa0a8,.95));
+const sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(4,6,5);scene.add(sun);
+const fill=new THREE.DirectionalLight(0xbcc8ff,.3);fill.position.set(-5,2,-4);scene.add(fill);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(4.6,56),new THREE.MeshBasicMaterial({color:0xc6cace}));
+floor.rotation.x=-Math.PI/2;scene.add(floor);
+const grid=new THREE.GridHelper(9.2,23,0xaeb3b9,0xbbc0c5);grid.position.y=.01;scene.add(grid);
+
+/* ---- Модель ---- */
+const pivot=new THREE.Group();scene.add(pivot);
+const rig=new THREE.Group();rig.position.x=-.05;pivot.add(rig);
+const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.85,metalness:0});
+const fur=M(0x8a5a2b),furD=M(0x5e3b1b),skin=M(0xdcb78e),rump=M(0xe0707a),black=M(0x15110e);
+function ball(r,x,y,z,m,sx,sy,sz,p){const o=new THREE.Mesh(new THREE.SphereGeometry(r,24,18),m);o.position.set(x,y,z);o.scale.set(sx||1,sy||1,sz||1);(p||rig).add(o);return o}
+function leg(r,h,x,z,m){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r*.85,h,14),m);o.position.set(x,.2+h/2,z);rig.add(o)}
+ball(1,0,.78,0,fur,1.15,.6,.62);                                   // тело
+ball(.5,.9,.95,0,fur,1,.8,.9);                                      // плечи
+for(const s of[-1,1]){
+  leg(.12,.75,.8,s*.42,furD);leg(.15,.7,-.72,s*.42,furD);          // лапы
+  ball(.17,.8,.1,s*.42,black,1.2,.6,1);ball(.19,-.72,.1,s*.42,black,1.3,.6,1.1);   // ступни
+  ball(.14,1.27,1.2,s*.42,skin);                                    // уши
+  ball(.05,1.8,1.17,s*.14,black);                                   // глаза
+}
+ball(.42,1.4,1.1,0,fur);                                            // голова
+ball(.3,1.66,1.03,0,skin,.6,1,1);                                   // морда
+ball(.055,1.92,1.07,0,black,.7,1,1.4);                              // нос
+const tail=[];for(let i=0;i<12;i++){const t=i/11,o=ball(.075-.02*t,-1.1-.55*Math.sin(t*2.2),.85+1.0*t,0,furD);tail.push(o)}
+const rumpM=ball(.3,-1.08,.78,0,rump);                              // зад
+ball(.055,-1.37,.77,0,black);                                       // дырочка
+const butt=new THREE.Object3D();butt.position.set(-1.42,.77,0);rig.add(butt);
+
+/* ---- Дым и какашки ---- */
+function tex(draw){const c=document.createElement('canvas');c.width=c.height=128;draw(c.getContext('2d'));return new THREE.CanvasTexture(c)}
+const smokeTex=tex(g=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,.95)');r.addColorStop(.5,'rgba(255,255,255,.45)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128)});
+const puffs=[],poops=[];const wp=new THREE.Vector3(),dir=new THREE.Vector3(),q=new THREE.Quaternion();
+function puff(big){
+  if(puffs.length>170)return;
+  butt.getWorldPosition(wp);butt.getWorldQuaternion(q);dir.set(-1,0,0).applyQuaternion(q);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:Math.random()<.5?0x9a9b45:0x8a7a3c,transparent:true,depthWrite:false,opacity:0}));
+  s.position.copy(wp).addScaledVector(dir,.1);scene.add(s);
+  const sp=big?(1+Math.random()*1.6):(.2+Math.random()*.4);
+  puffs.push({s,v:dir.clone().multiplyScalar(sp).add(new THREE.Vector3((Math.random()-.5)*.6,.1+Math.random()*.3,(Math.random()-.5)*.6)),
+    age:0,life:big?2.8+Math.random()*1.4:1.8+Math.random(),size:big?.4:.25,grow:big?.9+Math.random()*.6:.5,op:big?.6:.35,spin:(Math.random()-.5)*.8});
+}
+const poopMat=M(0x5b3a1e);
+function makePoop(){const g=new THREE.Group();[[.15,0],[.115,.17],[.08,.3]].forEach(([r,y],i)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),poopMat);o.position.y=y;o.scale.y=.8;g.add(o)});
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(.045,.1,10),poopMat);tip.position.y=.42;g.add(tip);return g}
+function launchPoop(){
+  if(poops.length>12){const o=poops.shift();scene.remove(o.g)}
+  butt.getWorldPosition(wp);butt.getWorldQuaternion(q);dir.set(-1,0,0).applyQuaternion(q);
+  const g=makePoop();g.position.copy(wp);scene.add(g);
+  const sp=3.2+Math.random()*1.6;
+  poops.push({g,v:dir.clone().multiplyScalar(sp).add(new THREE.Vector3((Math.random()-.5)*.8,2.4+Math.random()*1.2,(Math.random()-.5)*.8)),
+    spin:new THREE.Vector3(Math.random()*8-4,Math.random()*8-4,Math.random()*8-4),landed:0,rest:0});
+}
+
+/* ---- Звук пердежа ---- */
+let ac,sound=true;
+function fartSound(d){if(!sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;
+  const o=ac.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(120+Math.random()*50,t);o.frequency.exponentialRampToValueAtTime(48,t+d);
+  const lfo=ac.createOscillator();lfo.type='square';lfo.frequency.value=26+Math.random()*16;
+  const lg=ac.createGain();lg.gain.value=.5;const am=ac.createGain();am.gain.value=.5;lfo.connect(lg);lg.connect(am.gain);
+  const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=650;
+  const e=ac.createGain();e.gain.setValueAtTime(.8,t);e.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(am);am.connect(f);f.connect(e);e.connect(ac.destination);o.start(t);lfo.start(t);o.stop(t+d);lfo.stop(t+d)}catch(e){}}
+
+/* ---- Пук ---- */
+let kick=0,emit=0,emitAcc=0;
+function shoot(){
+  const d=.45+Math.random()*.4;
+  kick=Math.min(kick+.35,.5);
+  for(let i=0;i<7;i++)puff(true);
+  launchPoop();emit=d;fartSound(d);
+}
+let hold=null,rep=null;
+function startFire(){if(hold||rep)return;shoot();hold=setTimeout(()=>{hold=null;rep=setInterval(shoot,750)},350)}
+function stopFire(){clearTimeout(hold);clearInterval(rep);hold=rep=null}
+const fire=document.getElementById('fire');
+fire.addEventListener('pointerdown',e=>{e.preventDefault();startFire()});
+['pointerup','pointerleave','pointercancel'].forEach(t=>fire.addEventListener(t,stopFire));
+fire.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();startFire()}});
+addEventListener('keyup',e=>{if(e.code==='Space')stopFire()});
+addEventListener('blur',stopFire);
+
+/* ---- Вращение по оси Y ---- */
+let vel=0,drag=false,lastX=0,auto=false;
+const cv=renderer.domElement;
+cv.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;cv.setPointerCapture(e.pointerId);document.getElementById('hint').style.display='none'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lastX;lastX=e.clientX;pivot.rotation.y+=dx*.009;vel=dx*.009*60});
+['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,()=>drag=false));
+const spin=document.getElementById('spin');
+spin.onclick=()=>{auto=!auto;spin.setAttribute('aria-pressed',auto)};
+const snd=document.getElementById('snd');
+snd.onclick=()=>{sound=!sound;snd.setAttribute('aria-pressed',sound)};
+
+/* ---- Размер и цикл ---- */
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+  const z=Math.max(7,9/camera.aspect);camera.position.set(0,z*.2,z);camera.lookAt(0,.85,0);camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage);resize();
+
+const clock=new THREE.Clock();let time=0;
+(function loop(){
+  requestAnimationFrame(loop);
+  const dt=Math.min(clock.getDelta(),.05);time+=dt;
+  if(!drag){pivot.rotation.y+=vel*dt;vel*=Math.pow(.04,dt);if(auto&&Math.abs(vel)<.3)pivot.rotation.y+=.45*dt}
+  kick*=Math.pow(.03,dt);
+  const k=Math.sin(time*40)*kick*.02;                       // дрожь от пука
+  rig.position.y=k;rig.rotation.z=-kick*.04;
+  rumpM.scale.setScalar(1+kick*.5);
+  tail.forEach((o,i)=>{o.position.z=Math.sin(time*2.2+i*.5)*.05*i/3});
+  if(emit>0){emit-=dt;emitAcc+=dt*45;while(emitAcc>1){emitAcc--;puff(false)}}
+  for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.age+=dt;const t=p.age/p.life;
+    if(t>=1){scene.remove(p.s);p.s.material.dispose();puffs.splice(i,1);continue}
+    p.s.position.addScaledVector(p.v,dt);p.v.multiplyScalar(Math.pow(.35,dt));p.v.y+=.2*dt;
+    const sz=p.size+p.grow*p.age;p.s.scale.set(sz,sz,1);p.s.material.rotation+=p.spin*dt;
+    p.s.material.opacity=p.op*Math.min(p.age*10,1)*Math.pow(1-t,1.5)}
+  for(let i=poops.length-1;i>=0;i--){const p=poops[i];
+    if(!p.landed){p.v.y-=9*dt;p.g.position.addScaledVector(p.v,dt);p.g.rotation.x+=p.spin.x*dt;p.g.rotation.y+=p.spin.y*dt;p.g.rotation.z+=p.spin.z*dt;
+      if(p.g.position.y<=.1){p.g.position.y=.05;p.landed=1;p.g.rotation.set(0,Math.random()*6.28,0);p.g.scale.set(1.15,.7,1.15)}}
+    else{p.rest+=dt;if(p.rest>4){const s=Math.max(0,1-(p.rest-4));p.g.scale.setScalar(s*1.1);if(s<=0){scene.remove(p.g);poops.splice(i,1)}}}}
+  renderer.render(scene,camera);
+})();
+</script>
+</body>
+</html>

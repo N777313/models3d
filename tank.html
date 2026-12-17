@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Танк: 3D-модель</title>
+<meta name="claude:search" content="Интерактивная 3D-модель танка в браузере на светло-сером фоне. Танк вращается мышью или пальцем по оси Y, по кнопке или пробелу стреляет: вспышка у дульного тормоза, откат орудия, раскачка корпуса и клубы тёмного дыма. Стилизованная модель из простых форм на Three.js.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f1efea;--fg:#1d1f22;--muted:#62666d;--panel:#fff;--line:#d6d3cc;--accent:#c4391d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171a;--fg:#ecebe7;--muted:#9a9ea6;--panel:#1d2024;--line:#33373d;--accent:#ff6a3d}}
+:root[data-theme="dark"]{--bg:#15171a;--fg:#ecebe7;--muted:#9a9ea6;--panel:#1d2024;--line:#33373d;--accent:#ff6a3d}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--fg);font-family:"Bahnschrift","Arial Narrow","Roboto Condensed",system-ui,sans-serif;display:flex;flex-direction:column}
+header{padding:14px 20px 10px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(22px,4vw,34px);font-weight:700;letter-spacing:.01em}
+header p{margin:0;color:var(--muted);font-size:14px}
+#stage{position:relative;flex:1;min-height:0;margin:0 12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#d9dce0;touch-action:none}
+canvas{display:block;width:100%;height:100%;cursor:grab}
+canvas:active{cursor:grabbing}
+.bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding:12px}
+button{font:inherit;font-size:16px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:11px 18px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed="true"]{border-color:var(--accent)}
+#fire{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;min-width:150px}
+#fire:active{transform:translateY(1px)}
+#hint{position:absolute;left:12px;top:10px;color:#5d636b;font-size:13px;pointer-events:none}
+</style>
+</head>
+<body>
+<header><h1>Танк</h1><p>3D-модель с имитацией стрельбы</p></header>
+<div id="stage"><div id="hint">Тяните, чтобы вращать</div></div>
+<div class="bar">
+  <button id="fire">Огонь</button>
+  <button id="spin" aria-pressed="false">Автовращение</button>
+  <button id="snd" aria-pressed="true">Звук</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xd9dce0);
+const camera=new THREE.PerspectiveCamera(35,1,.1,100);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x9aa0a8,.9));
+const sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(4,6,5);scene.add(sun);
+const fill=new THREE.DirectionalLight(0xbcc8ff,.35);fill.position.set(-5,2,-4);scene.add(fill);
+
+const floor=new THREE.Mesh(new THREE.CircleGeometry(4.6,56),new THREE.MeshBasicMaterial({color:0xc6cace}));
+floor.rotation.x=-Math.PI/2;floor.position.y=-.4;scene.add(floor);
+const grid=new THREE.GridHelper(9.2,23,0xaeb3b9,0xbbc0c5);grid.position.y=-.39;scene.add(grid);
+
+/* ---- Модель ---- */
+const pivot=new THREE.Group();scene.add(pivot);
+const rig=new THREE.Group();rig.position.x=-.76;pivot.add(rig);
+const olive=new THREE.MeshStandardMaterial({color:0x56633f,metalness:.15,roughness:.7});
+const olive2=new THREE.MeshStandardMaterial({color:0x414c2f,metalness:.2,roughness:.65});
+const rubber=new THREE.MeshStandardMaterial({color:0x2a2c2e,metalness:.2,roughness:.8});
+const steel=new THREE.MeshStandardMaterial({color:0x3a3d40,metalness:.6,roughness:.4});
+function box(p,w,h,d,x,y,z,m,rz){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);if(rz)o.rotation.z=rz;p.add(o);return o}
+function cyl(p,r,l,x,y,z,m,ax,seg){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,seg||20),m);if(ax==='x')o.rotation.z=Math.PI/2;if(ax==='z')o.rotation.x=Math.PI/2;o.position.set(x,y,z);p.add(o);return o}
+const hull=new THREE.Group();rig.add(hull);
+box(hull,3.4,.6,1.7,0,0,0,olive);                    // корпус
+box(hull,1,.1,1.7,1.65,.32,0,olive,-.55);            // лобовая плита
+box(hull,1,.15,1.5,-1.25,.33,0,olive2);              // моторная часть
+for(const s of[-1,1]){
+  box(hull,3.7,.5,.4,0,-.1,s*1.0,rubber);            // гусеница
+  box(hull,3.4,.08,.5,0,.3,s*1.0,olive2);            // подкрылок
+  for(let i=0;i<6;i++)cyl(hull,.24,.46,-1.5+i*.6,-.12,s*1.0,steel,'z',16);   // катки
+  cyl(hull,.3,.46,1.8,-.05,s*1.0,steel,'z',16);cyl(hull,.28,.46,-1.8,-.05,s*1.0,steel,'z',16);
+}
+const tur=new THREE.Group();tur.position.set(-.15,.51,0);hull.add(tur);
+const tb=cyl(tur,.75,.42,0,0,0,olive,null,10);tb.scale.x=1.3;               // башня
+box(tur,.5,.3,1,-.95,-.02,0,olive2);                 // кормовая ниша
+cyl(tur,.17,.16,-.4,.28,.3,steel,null,14);           // люк
+cyl(tur,.015,.9,-1,.65,-.35,steel,null,6);           // антенна
+const gun=new THREE.Group();gun.position.set(.85,.05,0);tur.add(gun);
+box(gun,.35,.38,.62,0,0,0,olive2);                   // маска орудия
+cyl(gun,.085,2.4,1.2,0,0,steel,'x');                 // ствол
+cyl(gun,.13,.45,1.1,0,0,steel,'x');                  // эжектор
+cyl(gun,.125,.3,2.45,0,0,rubber,'x');                // дульный тормоз
+const muzzle=new THREE.Object3D();muzzle.position.set(2.62,0,0);gun.add(muzzle);
+
+/* ---- Эффекты (на светлом фоне — обычное смешивание) ---- */
+function tex(draw){const c=document.createElement('canvas');c.width=c.height=128;draw(c.getContext('2d'));return new THREE.CanvasTexture(c)}
+const flashTex=tex(g=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,235,1)');r.addColorStop(.25,'rgba(255,215,70,1)');r.addColorStop(.6,'rgba(255,110,10,.7)');r.addColorStop(1,'rgba(255,70,0,0)');g.fillStyle=r;g.fillRect(0,0,128,128);g.strokeStyle='rgba(255,170,40,.95)';g.lineCap='round';g.lineWidth=5;for(let i=0;i<8;i++){const a=i*Math.PI/4,l=i%2?42:62;g.beginPath();g.moveTo(64,64);g.lineTo(64+Math.cos(a)*l,64+Math.sin(a)*l);g.stroke()}});
+const smokeTex=tex(g=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,.95)');r.addColorStop(.5,'rgba(255,255,255,.45)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128)});
+const flash=new THREE.Group();muzzle.add(flash);flash.visible=false;
+const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:flashTex,transparent:true,depthWrite:false}));flash.add(spr);
+const c1=new THREE.Mesh(new THREE.ConeGeometry(.22,1.6,14,1,true),new THREE.MeshBasicMaterial({color:0xff8a1f,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));
+c1.rotation.z=-Math.PI/2;c1.position.x=.8;flash.add(c1);
+const c2=new THREE.Mesh(new THREE.ConeGeometry(.11,.9,12,1,true),new THREE.MeshBasicMaterial({color:0xffee9a,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false}));
+c2.rotation.z=-Math.PI/2;c2.position.x=.45;flash.add(c2);
+const lamp=new THREE.PointLight(0xff9a40,0,8);muzzle.add(lamp);
+
+const puffs=[];const wp=new THREE.Vector3(),dir=new THREE.Vector3(),q=new THREE.Quaternion();
+function puff(big){
+  if(puffs.length>170)return;
+  muzzle.getWorldPosition(wp);muzzle.getWorldQuaternion(q);dir.set(1,0,0).applyQuaternion(q);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:big?0x4a4d52:0x6b6f75,transparent:true,depthWrite:false,opacity:0}));
+  s.position.copy(wp).addScaledVector(dir,.15);scene.add(s);
+  const sp=big?(1.4+Math.random()*2):(.25+Math.random()*.5);
+  puffs.push({s,v:dir.clone().multiplyScalar(sp).add(new THREE.Vector3((Math.random()-.5)*.6,.15+Math.random()*.35,(Math.random()-.5)*.6)),
+    age:0,life:big?3+Math.random()*1.6:2+Math.random(),size:big?.5:.3,grow:big?1.1+Math.random()*.7:.6,op:big?.7:.4,spin:(Math.random()-.5)*.8});
+}
+
+/* ---- Звук ---- */
+let ac,sound=true;
+function boom(){if(!sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const n=ac.sampleRate*.7|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.5);const s=ac.createBufferSource();s.buffer=b;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=700;const g=ac.createGain();g.gain.value=.9;s.connect(f);f.connect(g);g.connect(ac.destination);s.start()}catch(e){}}
+
+/* ---- Стрельба ---- */
+let recoil=0,flashT=0,emit=0,emitAcc=0;
+function shoot(){
+  recoil=Math.min(recoil+.3,.45);
+  flashT=.1;flash.visible=true;lamp.intensity=4;
+  const k=.85+Math.random()*.5;spr.scale.set(2.4*k,2.4*k,1);spr.material.rotation=Math.random()*6.28;
+  c1.scale.set(k,1,k);flash.rotation.x=Math.random()*6.28;
+  for(let i=0;i<7;i++)puff(true);
+  emit=1.2;boom();
+}
+let hold=null,rep=null;
+function startFire(){if(hold||rep)return;shoot();hold=setTimeout(()=>{hold=null;rep=setInterval(shoot,550)},300)}
+function stopFire(){clearTimeout(hold);clearInterval(rep);hold=rep=null}
+const fire=document.getElementById('fire');
+fire.addEventListener('pointerdown',e=>{e.preventDefault();startFire()});
+['pointerup','pointerleave','pointercancel'].forEach(t=>fire.addEventListener(t,stopFire));
+fire.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();startFire()}});
+addEventListener('keyup',e=>{if(e.code==='Space')stopFire()});
+addEventListener('blur',stopFire);
+
+/* ---- Вращение по оси Y ---- */
+let vel=0,drag=false,lastX=0,auto=false;
+const cv=renderer.domElement;
+cv.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;cv.setPointerCapture(e.pointerId);document.getElementById('hint').style.display='none'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lastX;lastX=e.clientX;pivot.rotation.y+=dx*.009;vel=dx*.009*60});
+['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,()=>drag=false));
+const spin=document.getElementById('spin');
+spin.onclick=()=>{auto=!auto;spin.setAttribute('aria-pressed',auto)};
+const snd=document.getElementById('snd');
+snd.onclick=()=>{sound=!sound;snd.setAttribute('aria-pressed',sound)};
+
+/* ---- Размер и цикл ---- */
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+  const z=Math.max(8,10/camera.aspect);camera.position.set(0,z*.2,z);camera.lookAt(0,.25,0);camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage);resize();
+
+const clock=new THREE.Clock();
+(function loop(){
+  requestAnimationFrame(loop);
+  const dt=Math.min(clock.getDelta(),.05);
+  if(!drag){pivot.rotation.y+=vel*dt;vel*=Math.pow(.04,dt);if(auto&&Math.abs(vel)<.3)pivot.rotation.y+=.45*dt}
+  recoil*=Math.pow(.02,dt);
+  gun.position.x=.85-recoil;                // откат орудия
+  hull.rotation.z=recoil*.05;hull.position.x=-recoil*.12;   // раскачка корпуса
+  if(flashT>0){flashT-=dt;if(flashT<=0){flash.visible=false;lamp.intensity=0}}
+  if(emit>0){emit-=dt;emitAcc+=dt*40;while(emitAcc>1){emitAcc--;puff(false)}}
+  for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.age+=dt;const t=p.age/p.life;
+    if(t>=1){scene.remove(p.s);p.s.material.dispose();puffs.splice(i,1);continue}
+    p.s.position.addScaledVector(p.v,dt);p.v.multiplyScalar(Math.pow(.35,dt));p.v.y+=.2*dt;
+    const sz=p.size+p.grow*p.age;p.s.scale.set(sz,sz,1);p.s.material.rotation+=p.spin*dt;
+    p.s.material.opacity=p.op*Math.min(p.age*10,1)*Math.pow(1-t,1.5)}
+  renderer.render(scene,camera);
+})();
+</script>
+</body>
+</html>
