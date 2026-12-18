@@ -29,9 +29,9 @@ button[aria-pressed="true"]{border-color:#ffb030}
 </style>
 </head>
 <body>
-<header><h1>Урок 5. Боксёр бьёт в ответ</h1><p>Кликайте в любом месте, чтобы бить. Боксёр тоже атакует: следите за здоровьем Бастиона.</p></header>
-<div id="stage"><div id="hud"><span id="cnt">Удары: 0 / 20</span><div id="bar"><div id="fill"></div></div><div style="margin-top:8px"><span id="hpt">Здоровье Бастиона: 100</span></div><div id="bar2"><div id="hfill"></div></div></div><div id="pop"></div></div>
-<div class="row"><button id="again" class="go">Новый бой</button><button id="snd" aria-pressed="true">Звук</button></div>
+<header><h1>Shaokhan ойыны</h1><p>Кез келген жерді басып, соққы жасаңыз. Боксшы да шабуылдайды, сондықтан Бастионның денсаулық деңгейін қадағалаңыз.</p></header>
+<div id="stage"><div id="hud"><span id="cnt">Соққылар: 0 / 20</span><div id="bar"><div id="fill"></div></div><div style="margin-top:8px"><span id="hpt">Бастионның денсаулық деңгейі: 100</span></div><div id="bar2"><div id="hfill"></div></div></div><div id="pop"></div></div>
+<div class="row"><button id="again" class="go">Жаңа жекпе-жек</button><button id="snd" aria-pressed="true">Дыбыс</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const stage=document.getElementById('stage');
@@ -217,7 +217,7 @@ function pop(t){popEl.textContent=t;popEl.style.animation='none';void popEl.offs
 const wp=new THREE.Vector3();
 let hp=100,lose=false,breact=0,fallB=0;
 const DMG={jab:5,cross:7,hook:9,upper:11};            // урон боксёра по типам ударов
-function hpUI(){const h=document.getElementById('hfill');h.style.width=hp+'%';h.style.background=hp>50?'#3aa655':hp>25?'#e0a030':'#d02a2a';document.getElementById('hpt').textContent='Здоровье Бастиона: '+hp}
+function hpUI(){const h=document.getElementById('hfill');h.style.width=hp+'%';h.style.background=hp>50?'#3aa655':hp>25?'#e0a030':'#d02a2a';document.getElementById('hpt').textContent='Бастионның денсаулық деңгейі: '+hp}
 function hurt(name){
   if(lose||ko)return;
   hp=Math.max(0,hp-DMG[name]);breact=1;shake=.06;
@@ -232,7 +232,7 @@ function hit(name){
   spawn(starTex,wp,new THREE.Vector3(),.35,.5,0);
   if(hits>=3)for(let i=0;i<2+Math.min(4,hits>>2);i++)spawn(dropTex,wp,new THREE.Vector3((Math.random()+.3)*1.5,Math.random()*2+.5,(Math.random()-.5)*1.5),.8,.07,-9);
   thud(false);pop(NAMES[name]+'!');
-  document.getElementById('cnt').textContent='Удары: '+hits+' / 20';document.getElementById('fill').style.width=(100-hits*5)+'%';
+  document.getElementById('cnt').textContent='Соққылар: '+hits+' / 20';document.getElementById('fill').style.width=(100-hits*5)+'%';
   if(hits>=20){ko=true;box.ko=true;fallT=0;queued=false;box.queue.length=0;setTimeout(()=>{thud(true);pop('НОКАУТ!')},600)}
 }
 document.getElementById('again').onclick=()=>{hp=100;lose=false;bast.ko=false;breact=0;fallB=0;aw.rotation.z=0;aw.position.set(-1.05,0,0);hpUI();hits=0;ko=false;box.ko=false;combo=0;queued=false;react=0;bw.rotation.z=0;bw.position.set(1.05,0,0);
